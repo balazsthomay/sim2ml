@@ -15,7 +15,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "hatchling>=1.29.0",
     "pytest>=9.0.2",
     "pytest-cov>=7.0.0",
 ]
@@ -28,8 +27,11 @@ testpaths = ["tests"]
 addopts = "--cov=sim2ml --cov-report=term-missing --cov-fail-under=80"
 
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/sim2ml"]
+[tool.maturin]
+python-source = "src"
+module-name = "sim2ml._rust"
+manifest-path = "rust/Cargo.toml"
+features = ["pyo3/extension-module"]

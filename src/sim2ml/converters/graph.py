@@ -103,13 +103,14 @@ class GraphConverter(BaseConverter):
     def _cells_to_edge_index(cells) -> np.ndarray:
         """Build an undirected, deduplicated ``(2, E)`` edge-index array.
 
-        For each cell block the local edges are enumerated (e.g. 3 per
-        triangle, 6 per tetrahedron), mapped to global node ids,
-        deduplicated, and then both directions ``(i, j)`` and ``(j, i)``
-        are emitted.
+        Uses a Rust extension for performance on large meshes. The hot loop
+        (iterating cells × local edges) runs in compiled code with a HashSet
+        for O(1) deduplication.
         """
-        edge_set: set[tuple[int, int]] = set()
+        from sim2ml._rust import build_edge_index
 
+        blocks = []
+        edge_defs = []
         for cell_block in cells:
             cell_type = cell_block.type
             local_edges = _CELL_EDGES.get(cell_type)
@@ -118,27 +119,10 @@ class GraphConverter(BaseConverter):
                     f"Unsupported cell type for graph conversion: '{cell_type}'. "
                     f"Supported types: {sorted(_CELL_EDGES)}"
                 )
+            blocks.append(cell_block.data.astype(np.int64))
+            edge_defs.append(np.array(local_edges, dtype=np.int64))
 
-            connectivity = cell_block.data  # (num_cells, nodes_per_cell)
-            for local_i, local_j in local_edges:
-                # Vectorised extraction of global node pairs for this local edge
-                gi = connectivity[:, local_i]
-                gj = connectivity[:, local_j]
-                for a, b in zip(gi, gj):
-                    # Canonical form (min, max) for dedup
-                    edge_set.add((min(a, b), max(a, b)))
-
-        if not edge_set:
-            # Degenerate case: return empty (2, 0) int64 array
-            return np.empty((2, 0), dtype=np.int64)
-
-        # Unpack unique undirected edges and create both directions
-        canonical = np.array(sorted(edge_set), dtype=np.int64)  # (U, 2)
-        forward = canonical.T  # (2, U)
-        backward = canonical[:, ::-1].T  # (2, U)
-        edge_index = np.concatenate([forward, backward], axis=1)  # (2, 2U)
-
-        return edge_index
+        return build_edge_index(blocks, edge_defs)
 
     @staticmethod
     def _compute_edge_attr(

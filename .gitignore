@@ -6,6 +6,14 @@ dist/
 wheels/
 *.egg-info
 
+# Compiled extensions
+*.so
+*.dylib
+*.pyd
+
+# Rust build artifacts
+rust/target/
+
 # Virtual environments
 .venv
 CLAUDE.md

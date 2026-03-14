@@ -106,21 +106,10 @@ class PointCloudConverter(BaseConverter):
     def _farthest_point_sampling(
         self, positions: np.ndarray, num_points: int
     ) -> np.ndarray:
-        """Iterative farthest point sampling."""
-        n = len(positions)
-        num_points = min(num_points, n)
-        selected = np.zeros(num_points, dtype=np.int64)
-        distances = np.full(n, np.inf)
+        """Iterative farthest point sampling, accelerated by Rust."""
+        from sim2ml._rust import farthest_point_sampling
 
-        # Start with first point
-        selected[0] = 0
-        for i in range(1, num_points):
-            last = positions[selected[i - 1]]
-            d = np.sum((positions - last) ** 2, axis=1)
-            distances = np.minimum(distances, d)
-            selected[i] = np.argmax(distances)
-
-        return selected
+        return farthest_point_sampling(positions.astype(np.float32), num_points)
 
     def _voxel_downsample(self, positions: np.ndarray) -> np.ndarray:
         """Keep one point per voxel (closest to voxel center)."""
